@@ -390,7 +390,7 @@ enum SystemActionRunner {
     private static func ejectAllDisks() throws -> Int {
         let keys: Set<URLResourceKey> = [
             .volumeIsEjectableKey, .volumeIsInternalKey, .volumeIsLocalKey,
-            .volumeIsRootFileSystemKey
+            .volumeIsRemovableKey, .volumeIsRootFileSystemKey
         ]
         let urls =
             FileManager.default.mountedVolumeURLs(
@@ -398,9 +398,12 @@ enum SystemActionRunner {
         let ejectable = urls.filter { url in
             guard let values = try? url.resourceValues(forKeys: keys) else { return false }
             guard values.volumeIsLocal != false,
-                values.volumeIsInternal != true,
                 values.volumeIsRootFileSystem != true
             else { return false }
+            // The built-in SD slot reports its card as internal, yet it is removable and ejectable.
+            if values.volumeIsInternal == true {
+                return values.volumeIsEjectable == true && values.volumeIsRemovable == true
+            }
             // A dock's fixed-media HDD is external but not ejectable, so external alone qualifies.
             return values.volumeIsEjectable == true || values.volumeIsInternal == false
         }
